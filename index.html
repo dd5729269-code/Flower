@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080c3a">
+<title>Loves me, loves me not 🌸</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#080c3a}
+body{display:grid;place-items:center;font-family:Consolas,monospace;color:#fff;padding:10px}
+main{width:min(100%,560px);text-align:center}
+h1{font-size:clamp(18px,4vw,25px);margin:5px 0 10px;color:#ffd8ef;text-shadow:0 0 12px #ff8fc0}
+canvas{display:block;width:100%;height:auto;aspect-ratio:3/4;image-rendering:pixelated;border:3px solid #a9bcff;border-radius:9px;box-shadow:0 0 25px #7860bf88;background:#080c3a;touch-action:manipulation}
+.hint{font-size:13px;line-height:1.7;color:#d9d5ff;margin:10px 0}
+button{background:#ff8fc0;color:#291333;border:0;border-radius:7px;padding:11px 20px;font:bold 15px Consolas,monospace}
+</style>
+</head>
+<body>
+<main>
+<h1>🌸 Loves me, loves me not 🌸</h1>
+<canvas id="game" width="540" height="720" aria-label="Pixel art flower game"></canvas>
+<div class="hint">Chạm vào hoa để hái từng cánh<br>Space: hái cánh · R: chơi lại</div>
+<button id="restart">Chơi lại từ đầu</button>
+</main>
+<script>
+(()=>{
+ const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+ ctx.imageSmoothingEnabled=false;
+ const W=180,H=240,CX=90,CY=91,N=12;
+ const LOVES='#ff8fc0',NOT='#a9bcff';
+ let removed=0,particles=[],raf=0;
+ const petals=Array.from({length:N},(_,i)=>i);
+ const stars=Array.from({length:58},(_,i)=>({x:(i*37+13)%W,y:(i*53+7)%145,p:(i*1.73)%6.28}));
+ const grass=Array.from({length:85},(_,i)=>({x:(i*29+11)%W,y:196+(i*17)%43,h:3+(i*7)%7,c:['#3c963c','#287832','#5ab446'][i%3]}));
+ function px(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+ function bg(t){
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#080c3a');g.addColorStop(.56,'#44346f');g.addColorStop(1,'#6e4696');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  stars.forEach(s=>{const a=.4+.55*Math.sin(t/350+s.p);px(s.x,s.y,1+(s.p>3?1:0),1+(s.p>3?1:0),`rgba(255,245,220,${a})`)});
+  for(let x=0;x<W;x++){let y=170+8*Math.sin(x*.035)+5*Math.sin(x*.09+1);px(x,y,1,H-y,'#1c266e');let y2=190+4*Math.sin(x*.06+2);px(x,y2,1,H-y2,'#144632')}
+  px(0,200,W,40,'#1e5a28');grass.forEach(v=>px(v.x,v.y,1,v.h,v.c));
+ }
+ function drawPetal(index){
+  // Cánh bắt đầu ở đỉnh và đi theo chiều kim đồng hồ.
+  const a=-Math.PI/2+index*2*Math.PI/N;
+  ctx.save();ctx.translate(CX,CY);ctx.rotate(a);
+  // Cánh lớn kiểu pixel-art, hướng ra ngoài.
+  px(-8,-67,16,39,'#f28dbd');
+  px(-12,-58,24,28,'#f8b5d3');
+  px(-9,-72,18,10,'#ffc9df');
+  px(-5,-68,5,28,'#ffe0ec');
+  ctx.restore();
+ }
+ function flower(){
+  // Thân và lá nằm phía dưới bông hoa, đúng chiều.
+  ctx.strokeStyle='#63bd57';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(CX,CY+12);ctx.quadraticCurveTo(80,164,CX,211);ctx.stroke();
+  ctx.fillStyle='#3b9b50';ctx.beginPath();ctx.ellipse(67,164,22,8,-.45,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(111,183,21,8,.45,0,Math.PI*2);ctx.fill();
+  for(let i=0;i<N-removed;i++)drawPetal(i);
+  // Nhụy hoa lớn hơn để cân đối với cánh.
+  px(CX-13,CY-13,26,26,'#f6d34b');px(CX-8,CY-9,8,8,'#fff0a1');
+  for(let i=0;i<8;i++){let a=i*Math.PI/4;px(CX+Math.cos(a)*8,CY+Math.sin(a)*8,3,3,'#b87925')}
+ }
+ function message(){
+  ctx.textAlign='center';ctx.font='bold 8px Consolas,monospace';
+  if(!removed){ctx.fillStyle='#fff';ctx.fillText('Make a wish...',90,22);return}
+  const lovesMe=removed%2===1;
+  ctx.fillStyle=lovesMe?LOVES:NOT;ctx.font='bold 10px Consolas,monospace';
+  ctx.fillText(lovesMe?'LOVES ME ♥':'LOVES ME NOT',90,22);
+  ctx.font='7px Consolas,monospace';ctx.fillStyle='#eee5ff';
+  ctx.fillText(removed===N?'Your flower has spoken':`${N-removed} petals left`,90,34);
+ }
+ function frame(t){
+  bg(t);flower();message();
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.035;p.life--;px(p.x,p.y,2,2,p.c)});
+  particles=particles.filter(p=>p.life>0);
+  raf=requestAnimationFrame(frame);
+ }
+ function pluck(){
+  if(removed>=N)return;
+  // Cánh cuối cùng đang hiển thị ở góc này sẽ rụng; hiệu ứng trùng vị trí cánh.
+  const index=N-removed-1,a=-Math.PI/2+index*2*Math.PI/N;
+  const color=removed%2===0?LOVES:NOT;
+  for(let j=0;j<12;j++)particles.push({x:CX+Math.cos(a)*53,y:CY+Math.sin(a)*53,vx:(Math.random()-.5)*2,vy:-Math.random()*2,life:24+Math.random()*18,c:color});
+  removed++;
+ }
+ function reset(){removed=0;particles=[]}
+ canvas.addEventListener('pointerdown',pluck);
+ document.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();pluck()}if(e.key.toLowerCase()==='r')reset()});
+ document.getElementById('restart').addEventListener('click',reset);
+ requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
